@@ -42,8 +42,7 @@ Transform your feelings into the perfect soundtrack. Moodify is an intelligent m
    REDIRECT_URI=http://localhost:5000/callback
    FLASK_SECRET_KEY=generate_a_random_secret_key
    ```
-   
-   ⚠️ **Important**: Never commit your `.env` file to version control!
+ 
 
 4. **Run the application**
    ```bash
