@@ -1,30 +1,23 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Moodify - Generate Playlists from Your Mood</title>
-    <link rel="stylesheet" href="/static/css/style.css">
-</head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moodify — Soundtrack your day</title><link rel="stylesheet" href="/static/css/style.css"></head>
 <body>
-    <div class="container">
-        <div class="hero-section">
-            <h1>Moodify</h1>
-            <p>Transform your feelings into the perfect soundtrack</p>
-            <div class="mood-examples">
-                <span class="mood-tag">Chill Evening 🌙</span>
-                <span class="mood-tag">Workout Energy ⚡</span>
-                <span class="mood-tag">Focus Mode 🎯</span>
-            </div>
-        </div>
-        
-        <div class="login-section">
-            <a href="http://127.0.0.1:5000/login" class="spotify-login-btn">
-                <span class="spotify-icon">🎵</span>
-                Continue with Spotify
-            </a>
-            <p class="login-note">Connect your Spotify account to start creating personalized playlists</p>
-        </div>
-    </div>
-</body>
-</html>
+<header class="site-header"><a class="brand" href="/">m<span>.</span> moodify</a><span class="small-label">MOOD → MUSIC</span></header>
+<main class="landing">
+<section class="hero"><p class="eyebrow"><span class="status-dot"></span> YOUR PERSONAL SOUNDTRACK</p>
+<h1>Every mood<br>has a <em>sound.</em></h1>
+<p class="subtitle">A rainy afternoon. A late-night study session. A moment worth dancing to. Describe how you feel and discover a Spotify playlist for it.</p>
+{% if configured %}
+<a class="primary" href="{{ url_for('mood_page') if connected else url_for('login') }}">{{ 'Find your next playlist' if connected else 'Connect with Spotify' }} <span aria-hidden="true">↗</span></a>
+<p class="muted">Your playlist is saved only when you choose to save it.</p>
+{% else %}
+<div class="notice" role="status"><strong>Connecting the music services</strong><p>Moodify needs its Spotify and Gemini configuration before you can sign in. Please check back soon.</p></div>
+{% endif %}
+</section>
+<section class="record-panel" aria-label="How Moodify works">
+<div class="record" aria-hidden="true"><div class="record-center"><span>m.</span><small>YOUR VIBE</small></div></div>
+<div class="steps"><div><span>01</span><b>Describe your mood</b></div><div><span>02</span><b>Discover tracks</b></div><div><span>03</span><b>Save to Spotify</b></div></div>
+</section>
+</main><footer>Built by Kunal Sachdev <span>·</span> Powered by Spotify &amp; Gemini</footer>
+</body></html>

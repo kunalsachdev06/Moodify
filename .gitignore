@@ -45,3 +45,6 @@ node_modules/
 # Spotify tokens
 tokens/
 *.token
+.venv/
+.vercel/
+.oauth_states.json

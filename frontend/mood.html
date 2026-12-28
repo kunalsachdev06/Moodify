@@ -1,43 +1,21 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Moodify - What's Your Vibe?</title>
-    <link rel="stylesheet" href="/static/css/style.css">
-</head>
-<body>
-    <div class="container">
-        <div class="mood-input-section">
-            <h1>What's your vibe today?</h1>
-            <p>Describe your mood and we'll craft the perfect playlist</p>
-            
-            <form id="moodForm" class="mood-form">
-                <div class="input-container">
-                    <input type="text" 
-                           id="moodInput" 
-                           placeholder="e.g., rainy day vibes, pump me up, study focus..."
-                           class="mood-input">
-                    <button type="submit" class="generate-btn">Generate Playlist</button>
-                </div>
-                
-                <div class="mood-suggestions">
-                    <span class="suggestion-tag" data-mood="chill rainy evening">🌧️ Rainy Day</span>
-                    <span class="suggestion-tag" data-mood="energetic workout">💪 Pump Up</span>
-                    <span class="suggestion-tag" data-mood="focus study mode">📚 Focus</span>
-                    <span class="suggestion-tag" data-mood="happy party vibes">🎉 Party Time</span>
-                    <span class="suggestion-tag" data-mood="relaxing meditation">🧘 Zen Mode</span>
-                </div>
-            </form>
-        </div>
-        
-        <div id="result" class="results-section"></div>
-        <div id="loading" class="loading-section" style="display: none;">
-            <div class="loading-spinner"></div>
-            <p>Creating your perfect playlist...</p>
-        </div>
-    </div>
-    
-    <script src="/static/js/mood.js"></script>
-</body>
-</html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf }}">
+<title>Moodify — Find your vibe</title><link rel="stylesheet" href="/static/css/style.css">
+<script src="/static/js/mood.js" defer></script></head>
+<body><header class="site-header"><a class="brand" href="/">m<span>.</span> moodify</a>
+<form action="/logout" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="secondary">Disconnect</button></form></header>
+<main class="workspace"><section class="mood-card">
+<p class="eyebrow"><span class="status-dot"></span> CONNECTED TO SPOTIFY</p><h1>What's your <em>vibe?</em></h1>
+<p class="subtitle">Tell us how you feel. We'll find tracks to match your moment.</p>
+<form id="moodForm"><label for="moodInput">Describe your mood</label>
+<div class="input-row"><input id="moodInput" name="mood" maxlength="200" required placeholder="e.g. rainy evening, studying in a café…"><button class="primary" id="generate" type="submit">Find tracks <span aria-hidden="true">↗</span></button></div>
+<div class="suggestions" aria-label="Mood suggestions">
+<button type="button" data-mood="chill rainy evening">Rainy day</button><button type="button" data-mood="energetic workout">Pump up</button><button type="button" data-mood="focus study mode">Focus</button><button type="button" data-mood="happy party vibes">Party time</button><button type="button" data-mood="relaxing meditation">Zen mode</button><button type="button" id="surprise">Surprise me ↗</button>
+</div></form>
+</section>
+<p id="status" role="status" aria-live="polite"></p>
+<section id="results" hidden aria-label="Recommended tracks"><div class="result-heading"><div><p class="eyebrow" id="matchSource"></p><h2 id="playlistTitle">Your mix</h2><p id="genres" class="muted"></p></div><button id="save" class="primary">Save private playlist ↗</button></div>
+<ol id="tracks" class="tracks"></ol><p class="muted">Select a track to listen on Spotify. Audio previews aren't available through the current Personal API.</p><div id="saveResult" aria-live="polite"></div></section>
+</main><footer>Built by Kunal Sachdev <span>·</span> Discover and listen on Spotify</footer></body></html>
