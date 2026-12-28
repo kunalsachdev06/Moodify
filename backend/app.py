@@ -281,11 +281,3 @@ def create_playlist():
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=int(os.getenv("PORT", "5000")), debug=False)
-
-# Temporary deployment check using only a fixed synthetic mood.
-if os.environ.get("RENDER") and GEMINI_KEY:
-    import threading
-    def check_classifier():
-        _, source = genre_match("happy party vibes")
-        app.logger.warning("Moodify classifier smoke check: %s", source)
-    threading.Thread(target=check_classifier, daemon=True).start()
