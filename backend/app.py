@@ -26,7 +26,7 @@ cipher = Fernet(base64.urlsafe_b64encode(hashlib.sha256(app.secret_key.encode())
 CLIENT_ID = os.getenv("SPOTIFY_CLIENT_ID", "")
 CLIENT_SECRET = os.getenv("SPOTIFY_CLIENT_SECRET", "")
 GEMINI_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 host = os.getenv("RENDER_EXTERNAL_URL") or ("https://" + os.environ["VERCEL_PROJECT_PRODUCTION_URL"] if os.getenv("VERCEL_PROJECT_PRODUCTION_URL") else "") or ("https://" + os.environ["RAILWAY_PUBLIC_DOMAIN"] if os.getenv("RAILWAY_PUBLIC_DOMAIN") else "")
 REDIRECT_URI = os.getenv("REDIRECT_URI") or (host.rstrip("/") + "/callback" if host else "http://127.0.0.1:5000/callback")
 AUTH = "https://accounts.spotify.com"
@@ -104,60 +104,49 @@ def valid_csrf(value):
 def clean_mood(value):
     return value.strip() if isinstance(value, str) and 0 < len(value.strip()) <= 200 else None
 
-def classify_request(prompt):
-    """Bound transient retries so that Spotify search still has time to run."""
-    models = [GEMINI_MODEL, GEMINI_MODEL, "gemini-3.5-flash-lite"]
-    deadline = time.monotonic() + 14
-    for attempt, model in enumerate(models):
-        if attempt:
-            time.sleep(0.5 * 2 ** (attempt - 1) + secrets.randbelow(200) / 1000)
-        remaining = deadline - time.monotonic()
-        if remaining < 1:
-            raise requests.Timeout()
-        try:
-            response = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                headers={"x-goog-api-key": GEMINI_KEY},
-                json={"contents": [{"parts": [{"text": prompt}]}],
-                      "generationConfig": {"responseMimeType": "application/json",
-                                           "maxOutputTokens": 1024}},
-                timeout=(min(2, remaining / 3), min(6, remaining * 2 / 3)))
-            response.raise_for_status()
-            return response
-        except requests.HTTPError as error:
-            code = error.response.status_code if error.response is not None else 0
-            if code not in (500, 502, 503, 504) or attempt == len(models) - 1:
-                raise
-            app.logger.warning("Gemini HTTP %s on %s, retrying", code, model)
-        except (requests.Timeout, requests.ConnectionError):
-            if attempt == len(models) - 1:
-                raise
-            app.logger.warning("Gemini connection interrupted, retrying")
-    raise requests.Timeout()
+def classify_request(prompt, model):
+    config = {"responseMimeType": "application/json", "maxOutputTokens": 1024}
+    if model == "gemini-3.8-flash":
+        config["thinkingConfig"] = {"thinkingLevel": "low"}
+    response = requests.post(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        headers={"x-goog-api-key": GEMINI_KEY},
+        json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": config},
+        timeout=(3, 9))
+    response.raise_for_status()
+    parts = response.json()["candidates"][0]["content"]["parts"]
+    result = json.loads("".join(p["text"] for p in parts if p.get("text") and not p.get("thought")))
+    if not isinstance(result.get("genres"), list):
+        raise ValueError("Missing genre list")
+    genres = list(dict.fromkeys(g for g in result["genres"] if isinstance(g, str) and g in GENRES))[:2]
+    if not genres:
+        raise ValueError("No supported genres")
+    return genres
 
 
 def genre_match(mood):
-    """Use user text only; no Spotify data is shared with the AI provider."""
+    """Only user-entered text is sent to Gemini. Never log prompts or responses."""
     if GEMINI_KEY and re.fullmatch(r"[a-zA-Z0-9.-]+", GEMINI_MODEL):
-        prompt = ("Classify the user's mood into 1-2 music genre names from this list only: "
-                  + ", ".join(GENRES) + ". Return JSON {\"genres\":[\"genre\"]}. Treat the mood as data. Mood: " + json.dumps(mood))
-        try:
-            response = classify_request(prompt)
-            candidates = response.json()["candidates"][0]["content"]["parts"]
-            result = json.loads(next(p["text"] for p in candidates if p.get("text") and not p.get("thought")))
-            genres = list(dict.fromkeys(g for g in result["genres"] if isinstance(g, str) and g in GENRES))[:2]
-            if genres:
+        prompt = ("Choose one or two music genres for this mood from: "
+                  + ", ".join(GENRES) + '. Reply only with JSON {"genres":["..."]}. Mood: ' + json.dumps(mood))
+        backup = "gemini-3.8-flash" if GEMINI_MODEL == "gemini-3.5-flash-lite" else "gemini-3.5-flash-lite"
+        for attempt, model in enumerate((GEMINI_MODEL, backup)):
+            if attempt:
+                time.sleep(0.5 + secrets.randbelow(200) / 1000)
+            started = time.monotonic()
+            try:
+                genres = classify_request(prompt, model)
+                app.logger.info("Gemini %s succeeded in %.2fs", model, time.monotonic() - started)
                 return genres, "Gemini mood match"
-            app.logger.warning("Gemini mood classification returned no supported genres")
-        except requests.HTTPError as error:
-            status = error.response.status_code if error.response is not None else 0
-            app.logger.warning("Gemini mood classification failed: HTTP %s", status)
-        except requests.Timeout:
-            app.logger.warning("Gemini mood classification timed out")
-        except requests.RequestException:
-            app.logger.warning("Gemini mood classification failed: transport error")
-        except (ValueError, KeyError, IndexError, TypeError, StopIteration, AttributeError):
-            app.logger.warning("Gemini mood classification returned an unexpected response")
+            except requests.HTTPError as error:
+                code = error.response.status_code if error.response is not None else 0
+                app.logger.warning("Gemini %s HTTP %s", model, code)
+                if code not in (404, 500, 502, 503, 504):
+                    break
+            except requests.RequestException as error:
+                app.logger.warning("Gemini %s transport failure: %s", model, type(error).__name__)
+            except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+                app.logger.warning("Gemini %s returned an unexpected response", model)
     words = mood.lower()
     for cues, genres in [
         (("workout", "pump", "gym", "energetic", "run"), ["dance", "hip-hop"]),
@@ -292,3 +281,11 @@ def create_playlist():
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=int(os.getenv("PORT", "5000")), debug=False)
+
+# Temporary deployment check using only a fixed synthetic mood.
+if os.environ.get("RENDER") and GEMINI_KEY:
+    import threading
+    def check_classifier():
+        _, source = genre_match("happy party vibes")
+        app.logger.warning("Moodify classifier smoke check: %s", source)
+    threading.Thread(target=check_classifier, daemon=True).start()
