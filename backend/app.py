@@ -121,8 +121,16 @@ def genre_match(mood):
             genres = list(dict.fromkeys(g for g in result["genres"] if isinstance(g, str) and g in GENRES))[:2]
             if genres:
                 return genres, "Gemini mood match"
-        except (requests.RequestException, ValueError, KeyError, IndexError, TypeError, StopIteration):
-            pass
+            app.logger.warning("Gemini mood classification returned no supported genres")
+        except requests.HTTPError as error:
+            status = error.response.status_code if error.response is not None else 0
+            app.logger.warning("Gemini mood classification failed: HTTP %s", status)
+        except requests.Timeout:
+            app.logger.warning("Gemini mood classification timed out")
+        except requests.RequestException:
+            app.logger.warning("Gemini mood classification failed: transport error")
+        except (ValueError, KeyError, IndexError, TypeError, StopIteration, AttributeError):
+            app.logger.warning("Gemini mood classification returned an unexpected response")
     words = mood.lower()
     for cues, genres in [
         (("workout", "pump", "gym", "energetic", "run"), ["dance", "hip-hop"]),
